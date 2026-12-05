@@ -1,13 +1,13 @@
 """
-QAOA for MaxCut — ECE420 final project starter code.
+QAOA for MaxCut (ECE420 final project).
 
-What this script does:
-  1. Builds a small graph and brute-forces the true MaxCut (ground truth).
-  2. Builds the QAOA circuit (ZZ cost layer + X mixer, repeated p times).
-  3. Optimizes the angles (gamma, beta) on an ideal statevector simulator.
-  4. Samples the optimized circuit on (a) an ideal simulator and
-     (b) a noisy simulator using a real IBM device's noise model.
-  5. Reports approximation ratio and P(optimal cut) for p = 1, 2, 3 and saves plots.
+Pipeline:
+  1. Build a small graph and brute-force its MaxCut, so we have a true answer to compare against.
+  2. Build the QAOA circuit: a ZZ cost layer and an X mixer, repeated p times.
+  3. Optimize the angles (gamma, beta) on an ideal statevector simulator.
+  4. Sample the optimized circuit twice: once on an ideal simulator, and once on a
+     noisy one built from a real IBM device's noise model.
+  5. Report the approximation ratio and P(optimal cut) for p = 1, 2, 3, and save the plots.
 
 Run:  python qaoa_maxcut.py
 Needs: pip install qiskit qiskit-aer qiskit-ibm-runtime networkx scipy matplotlib
@@ -25,11 +25,9 @@ from qiskit import transpile
 from qiskit.circuit.library import QAOAAnsatz
 from qiskit.quantum_info import SparsePauliOp, Statevector
 from qiskit_aer import AerSimulator
-from qiskit_ibm_runtime.fake_provider import FakeNairobiV2  # 7-qubit IBM noise model
+from qiskit_ibm_runtime.fake_provider import FakeNairobiV2
 
-# ----------------------------------------------------------------------
-# 1. Problem setup
-# ----------------------------------------------------------------------
+
 GRAPH = "3reg6"          # options: "ring4", "ring5", "3reg6"
 P_VALUES = [1, 2, 3]     # number of QAOA layers to test
 SHOTS = 4000
@@ -71,11 +69,8 @@ optimal_sets = {b for b in itertools.product([0, 1], repeat=n) if cut_value(b) =
 print(f"Graph: {GRAPH}, n={n}, edges={edges}")
 print(f"Brute-force MaxCut = {max_cut}, number of optimal assignments = {len(optimal_sets)}")
 
-# ----------------------------------------------------------------------
-# 2. Cost Hamiltonian
-#    Cut size  C = sum_{(i,j)} (1 - Z_i Z_j) / 2
-#    Maximizing C  <=>  minimizing  H = sum_{(i,j)} Z_i Z_j
-# ----------------------------------------------------------------------
+# Cost Hamiltonian:  C = sum_{(i,j)} (1 - Z_i Z_j) / 2,
+# so maximizing the cut C is the same as minimizing  H = sum_{(i,j)} Z_i Z_j.
 pauli_terms = []
 for i, j in edges:
     label = ["I"] * n
@@ -90,9 +85,6 @@ def expected_cut_from_H(h_val):
     return (len(edges) - h_val) / 2
 
 
-# ----------------------------------------------------------------------
-# 3. Helpers: ideal expectation, sampling, metrics
-# ----------------------------------------------------------------------
 def ideal_energy(params, ansatz):
     bound = ansatz.assign_parameters(params)
     return Statevector(bound).expectation_value(H_cost).real
@@ -133,9 +125,6 @@ def run_counts(circuit, sim):
     return sim.run(tc, shots=SHOTS).result().get_counts(), tc
 
 
-# ----------------------------------------------------------------------
-# 4. Main loop over p
-# ----------------------------------------------------------------------
 results = {"p": [], "ideal_r": [], "ideal_popt": [], "noisy_r": [], "noisy_popt": [],
            "depth": [], "cx": []}
 
@@ -167,9 +156,6 @@ for p in P_VALUES:
     if p == P_VALUES[-1]:
         last_ideal, last_noisy = ideal_counts, noisy_counts
 
-# ----------------------------------------------------------------------
-# 5. Plots for the report / slides
-# ----------------------------------------------------------------------
 fig, axes = plt.subplots(1, 3, figsize=(15, 4.2))
 
 nx.draw(G, pos=nx.circular_layout(G), ax=axes[0], with_labels=True, node_color="#9ecae1", node_size=600)
@@ -197,7 +183,6 @@ axes[2].set_title("Probability of optimal solution")
 plt.tight_layout()
 plt.savefig(f"qaoa_results_{GRAPH}.png", dpi=200)
 
-# Histogram of measured bitstrings at the largest p
 keys = sorted(set(last_ideal) | set(last_noisy))
 fig2, ax = plt.subplots(figsize=(max(8, len(keys) * 0.35), 4))
 x = np.arange(len(keys))
